@@ -15,6 +15,7 @@ const ARQUIVOS = [
   './css/style.css',
   './js/script.js',
   './js/combustivel.js',
+  './js/alimentos.js',
   './js/dieta.js',
   './js/investimentos.js',
   './manifest.json',

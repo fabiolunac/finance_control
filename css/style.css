@@ -3544,3 +3544,100 @@ button.cafeina-coluna:hover .cafeina-barra { filter: brightness(1.3); }
 .detalhe-item-estatico { cursor: default; }
 .detalhe-item-estatico:hover { background: none; }
 .detalhe-item-nome .ponto-categoria { margin-right: 2px; }
+
+/* ---------- Dieta › Comida: calculadora de calorias ---------- */
+
+.cartao-resumo.calc-resumo { grid-template-columns: 1fr; gap: 16px; }
+
+.calc-macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.calc-macro {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--borda);
+  border-left: 3px solid var(--calc-cor);
+  border-radius: var(--raio-sm);
+  background: var(--campo-fundo);
+}
+
+.calc-macro-proteina, .calc-divisao-proteina { --calc-cor: var(--acento); }
+.calc-macro-carbo, .calc-divisao-carbo { --calc-cor: var(--aviso); }
+.calc-macro-gordura, .calc-divisao-gordura { --calc-cor: var(--erro); }
+
+.calc-macro-nome {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--tinta-muda);
+}
+
+.calc-macro-valor {
+  font-family: var(--fonte-mono);
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-macro-pct { min-height: 1.2em; font-size: 0.75rem; color: var(--tinta-fraca); }
+
+/* Barra dividida: fatia de cada macro nas calorias */
+.calc-divisao {
+  display: flex;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--trilha);
+}
+
+.calc-divisao[hidden] { display: none; }
+.calc-divisao span { height: 100%; background: var(--calc-cor); transition: width .35s cubic-bezier(.2, .8, .2, 1); }
+
+.calc-adicionar { margin-bottom: 16px; }
+
+.calc-form { border-style: dashed; }
+.calc-form > input { width: 100%; }
+
+.calc-campos {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) auto;
+  gap: 8px;
+}
+
+.calc-previa {
+  min-height: 1.3em;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--acento-claro);
+}
+
+.calc-itens-topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.calc-item { cursor: default; }
+.calc-item .parcela-textos { flex: 1; }
+.calc-item .parcela-info { white-space: normal; }
+
+.calc-fonte {
+  margin-top: 14px;
+  font-size: 0.75rem;
+  color: var(--tinta-muda);
+}
+
+@media (max-width: 640px) {
+  .calc-macros { gap: 6px; }
+  .calc-macro { padding: 10px; }
+  .calc-macro-valor { font-size: 1.05rem; }
+  .calc-campos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .calc-campos .botao-primario { grid-column: 1 / -1; }
+}

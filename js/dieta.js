@@ -1,6 +1,7 @@
 /* ============================================================
    Controle Pessoal — módulo Dieta.
-   Comida: vazia por enquanto. Cafeína: bebidas cadastradas em
+   Comida: calculadora de calorias e macros (tabela em alimentos.js).
+   Cafeína: bebidas cadastradas em
    Configurações (ml da unidade e mg de cafeína por ml) e o que foi
    tomado no dia. Cada consumo guarda cópia do nome, ml e mg, então
    mudar ou apagar uma bebida não mexe no histórico.
@@ -570,9 +571,226 @@ function removerBebida(bebida) {
   });
 }
 
+// ---------- Comida: calculadora de calorias ----------
+
+// Os alimentos vêm de alimentos.js (por 100 g). A lista da refeição fica no
+// aparelho (localStorage): é uma conta, não um histórico.
+const CHAVE_CALCULADORA = 'dieta-calculadora';
+
+const calcKcal = document.getElementById('calc-kcal');
+const calcSub = document.getElementById('calc-sub');
+const calcDivisao = document.getElementById('calc-divisao');
+const formCalc = document.getElementById('form-calc');
+const calcAlimento = document.getElementById('calc-alimento');
+const calcQtd = document.getElementById('calc-qtd');
+const calcUnidade = document.getElementById('calc-unidade');
+const calcPrevia = document.getElementById('calc-previa');
+const calcLista = document.getElementById('calc-lista');
+const calcVazio = document.getElementById('calc-vazio');
+const botaoCalcLimpar = document.getElementById('botao-calc-limpar');
+
+const MACROS = [
+  { chave: 'p', id: 'proteina', kcalPorG: 4 },
+  { chave: 'c', id: 'carbo', kcalPorG: 4 },
+  { chave: 'g', id: 'gordura', kcalPorG: 9 },
+];
+
+let itensCalc = lerItensCalc();
+
+function lerItensCalc() {
+  try {
+    const itens = JSON.parse(localStorage.getItem(CHAVE_CALCULADORA) || '[]');
+    return Array.isArray(itens) ? itens : [];
+  } catch {
+    return [];
+  }
+}
+
+function guardarItensCalc() {
+  localStorage.setItem(CHAVE_CALCULADORA, JSON.stringify(itensCalc));
+}
+
+// Compara sem acento e sem maiúscula: "feijao" acha "Feijão"
+const semAcento = (texto) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+// Nome exato; senão, o único alimento que contém o que foi digitado
+function acharAlimento(texto) {
+  const busca = semAcento(texto);
+  if (!busca) return null;
+  const exato = ALIMENTOS.find((a) => semAcento(a.nome) === busca);
+  if (exato) return exato;
+  const parecidos = ALIMENTOS.filter((a) => semAcento(a.nome).includes(busca));
+  return parecidos.length === 1 ? parecidos[0] : null;
+}
+
+// Macros e kcal de uma quantidade em gramas
+function macrosDe(alimento, gramas) {
+  const f = gramas / 100;
+  return { kcal: alimento.kcal * f, p: alimento.p * f, c: alimento.c * f, g: alimento.g * f };
+}
+
+const textoKcal = (kcal) => `${Math.round(kcal).toLocaleString('pt-BR')} kcal`;
+const textoGramas = (g) => `${g.toLocaleString('pt-BR', { maximumFractionDigits: g < 10 ? 1 : 0 })} g`;
+
+function textoQuantidade(item) {
+  if (item.unidade === 'g') return textoGramas(item.gramas);
+  const qtd = item.qtd.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  return `${qtd} ${item.unidade} (${textoGramas(item.gramas)})`;
+}
+
+const textoMacros = (m) => `P ${textoGramas(m.p)} · C ${textoGramas(m.c)} · G ${textoGramas(m.g)}`;
+
+function preencherOpcoesAlimento() {
+  const lista = document.getElementById('opcoes-alimento');
+  lista.innerHTML = '';
+  ALIMENTOS.forEach((alimento) => {
+    const opcao = document.createElement('option');
+    opcao.value = alimento.nome;
+    lista.appendChild(opcao);
+  });
+}
+
+// Unidades do alimento escolhido: gramas sempre, mais as medidas caseiras dele
+function preencherUnidades(alimento) {
+  const anterior = calcUnidade.value;
+  calcUnidade.innerHTML = '';
+  const opcoes = [['g', 'gramas'], ...((alimento && alimento.unidades) || []).map(([rotulo, g]) => [rotulo, `${rotulo} (${g} g)`])];
+  opcoes.forEach(([valor, texto]) => {
+    const opcao = document.createElement('option');
+    opcao.value = valor;
+    opcao.textContent = texto;
+    calcUnidade.appendChild(opcao);
+  });
+  if (opcoes.some(([valor]) => valor === anterior)) calcUnidade.value = anterior;
+}
+
+// O que está no formulário, já em gramas; null se falta algo
+function itemDoFormulario() {
+  const alimento = acharAlimento(calcAlimento.value);
+  const qtd = lerValor(calcQtd.value);
+  if (!alimento || !(qtd > 0)) return null;
+  const unidade = calcUnidade.value || 'g';
+  const medida = (alimento.unidades || []).find(([rotulo]) => rotulo === unidade);
+  const gramas = medida ? qtd * medida[1] : qtd;
+  return { alimento, item: { nome: alimento.nome, qtd, unidade: medida ? unidade : 'g', gramas } };
+}
+
+function atualizarPreviaCalc() {
+  const texto = calcAlimento.value.trim();
+  const alimento = acharAlimento(texto);
+  preencherUnidades(alimento);
+  const escolhido = itemDoFormulario();
+  if (escolhido) {
+    const m = macrosDe(escolhido.alimento, escolhido.item.gramas);
+    calcPrevia.textContent = `${textoKcal(m.kcal)} · ${textoMacros(m)}`;
+  } else if (texto && !alimento) {
+    calcPrevia.textContent = 'Escolha um alimento da lista';
+  } else if (alimento) {
+    calcPrevia.textContent = `100 g: ${textoKcal(alimento.kcal)} · ${textoMacros(alimento)}`;
+  } else {
+    calcPrevia.textContent = '';
+  }
+}
+
+calcAlimento.addEventListener('input', atualizarPreviaCalc);
+calcQtd.addEventListener('input', atualizarPreviaCalc);
+calcUnidade.addEventListener('change', atualizarPreviaCalc);
+
+formCalc.addEventListener('submit', (evento) => {
+  evento.preventDefault();
+  const escolhido = itemDoFormulario();
+  if (!escolhido) {
+    calcPrevia.textContent = acharAlimento(calcAlimento.value)
+      ? 'Quantidade inválida. Use um número, como 150.'
+      : 'Escolha um alimento da lista';
+    return;
+  }
+  itensCalc.push(escolhido.item);
+  guardarItensCalc();
+  formCalc.reset();
+  atualizarPreviaCalc();
+  renderizarCalculadora();
+  calcAlimento.focus();
+});
+
+botaoCalcLimpar.addEventListener('click', () => {
+  const antes = itensCalc;
+  itensCalc = [];
+  guardarItensCalc();
+  renderizarCalculadora();
+  mostrarNotificacao('Calculadora limpa', 'Desfazer', () => {
+    itensCalc = antes;
+    guardarItensCalc();
+    renderizarCalculadora();
+  }, 5000);
+});
+
+function renderizarCalculadora() {
+  const total = { kcal: 0, p: 0, c: 0, g: 0 };
+  calcLista.innerHTML = '';
+
+  itensCalc.forEach((item, indice) => {
+    const alimento = ALIMENTOS.find((a) => a.nome === item.nome);
+    if (!alimento) return; // saiu da tabela
+    const m = macrosDe(alimento, item.gramas);
+    Object.keys(total).forEach((k) => { total[k] += m[k]; });
+
+    const linha = document.createElement('div');
+    linha.className = 'mini-lista-item calc-item';
+    const textos = document.createElement('span');
+    textos.className = 'parcela-textos';
+    const nome = document.createElement('span');
+    nome.className = 'parcela-descricao';
+    nome.textContent = item.nome;
+    const info = document.createElement('span');
+    info.className = 'parcela-info';
+    info.textContent = `${textoQuantidade(item)} · ${textoMacros(m)}`;
+    textos.append(nome, info);
+    const kcal = document.createElement('span');
+    kcal.className = 'mini-lista-valor';
+    kcal.textContent = textoKcal(m.kcal);
+    const remover = document.createElement('button');
+    remover.type = 'button';
+    remover.className = 'botao-remover';
+    remover.textContent = '×';
+    remover.setAttribute('aria-label', `Remover ${item.nome}`);
+    remover.addEventListener('click', () => {
+      itensCalc.splice(indice, 1);
+      guardarItensCalc();
+      renderizarCalculadora();
+    });
+    linha.append(textos, kcal, remover);
+    calcLista.appendChild(linha);
+  });
+
+  const n = calcLista.children.length;
+  calcVazio.hidden = n > 0;
+  botaoCalcLimpar.hidden = n === 0;
+  calcKcal.textContent = textoKcal(total.kcal);
+  calcSub.textContent = n ? `${n} ${n === 1 ? 'alimento' : 'alimentos'}` : 'Adicione alimentos abaixo';
+
+  // % de cada macro nas calorias que vêm dos macros (4/4/9 kcal por g)
+  const kcalMacros = MACROS.reduce((soma, macro) => soma + total[macro.chave] * macro.kcalPorG, 0);
+  calcDivisao.innerHTML = '';
+  MACROS.forEach((macro) => {
+    const fracao = kcalMacros > 0 ? (total[macro.chave] * macro.kcalPorG) / kcalMacros : 0;
+    document.getElementById(`calc-${macro.id}`).textContent = textoGramas(total[macro.chave]);
+    document.getElementById(`calc-${macro.id}-pct`).textContent = kcalMacros > 0 ? `${Math.round(fracao * 100)}% das kcal` : '';
+    const faixa = document.createElement('span');
+    faixa.className = `calc-divisao-${macro.id}`;
+    faixa.style.width = `${fracao * 100}%`;
+    calcDivisao.appendChild(faixa);
+  });
+  calcDivisao.hidden = kcalMacros === 0;
+}
+
+preencherOpcoesAlimento();
+preencherUnidades(null);
+renderizarCalculadora();
+
 // ---------- Cadastro no núcleo ----------
 
-registrarAba(abaDietaComida, secaoDietaComida);
+registrarAba(abaDietaComida, secaoDietaComida, renderizarCalculadora);
 registrarAba(abaDietaCafeina, secaoDietaCafeina, carregarDieta);
 quandoAbrir(abaConfiguracoes, carregarDieta);
 
@@ -581,9 +799,13 @@ registrarModulo({
   nome: 'Dieta',
   icone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7c-2.5-2-6-1.5-7 1.5-1.2 3.6 1 9.5 4 11 1.2.6 2 .2 3-.3 1 .5 1.8.9 3 .3 3-1.5 5.2-7.4 4-11-1-3-4.5-3.5-7-1.5z"/><path d="M12 7c0-2 1-3.5 3-4"/></svg>',
   abaInicial: abaDietaCafeina,
-  // Sem bebida cadastrada, o "+" leva pro cadastro
+  // Na Comida, o "+" vai pro campo do alimento; na Cafeína, sem bebida
+  // cadastrada, leva pro cadastro
   aoAdicionar: () => {
-    if (bebidas.length) abrirGavetaCafeina();
+    if (!secaoDietaComida.hidden) {
+      calcAlimento.focus();
+      calcAlimento.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else if (bebidas.length) abrirGavetaCafeina();
     else irParaBebidas();
   },
   aoAtualizar: carregarDieta,

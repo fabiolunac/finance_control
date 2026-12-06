@@ -539,12 +539,54 @@
     <!-- ========== Módulo Dieta (dieta.js) ========== -->
     <section id="secao-dieta-comida" hidden>
 
-      <div class="cartao-grafico modulo-vazio">
-        <span class="modulo-vazio-icone" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7a3 3 0 0 0 6 0V2"/><line x1="6" y1="2" x2="6" y2="22"/><path d="M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3zm0 0v7"/></svg>
-        </span>
-        <h2 class="titulo-grafico">Comida</h2>
-        <p class="modulo-vazio-texto">Ainda vazio. As dietas vão ser organizadas aqui.</p>
+      <div class="cartao-resumo calc-resumo">
+        <div>
+          <span class="metrica-rotulo">Calculadora de calorias</span>
+          <span class="resumo-valor" id="calc-kcal"></span>
+          <span class="resumo-sub" id="calc-sub"></span>
+        </div>
+        <div class="calc-macros">
+          <div class="calc-macro calc-macro-proteina">
+            <span class="calc-macro-nome">Proteína</span>
+            <span class="calc-macro-valor" id="calc-proteina"></span>
+            <span class="calc-macro-pct" id="calc-proteina-pct"></span>
+          </div>
+          <div class="calc-macro calc-macro-carbo">
+            <span class="calc-macro-nome">Carboidrato</span>
+            <span class="calc-macro-valor" id="calc-carbo"></span>
+            <span class="calc-macro-pct" id="calc-carbo-pct"></span>
+          </div>
+          <div class="calc-macro calc-macro-gordura">
+            <span class="calc-macro-nome">Gordura</span>
+            <span class="calc-macro-valor" id="calc-gordura"></span>
+            <span class="calc-macro-pct" id="calc-gordura-pct"></span>
+          </div>
+        </div>
+        <div id="calc-divisao" class="calc-divisao" aria-hidden="true"></div>
+      </div>
+
+      <div class="cartao-grafico calc-adicionar">
+        <h2 class="titulo-grafico">Adicionar alimento</h2>
+        <form id="form-calc" class="pendente calc-form">
+          <input id="calc-alimento" type="text" list="opcoes-alimento" placeholder="Alimento (ex.: arroz)" autocomplete="off" required aria-label="Alimento">
+          <datalist id="opcoes-alimento"></datalist>
+          <div class="calc-campos">
+            <input id="calc-qtd" type="text" inputmode="decimal" placeholder="Quantidade" autocomplete="off" required aria-label="Quantidade">
+            <select id="calc-unidade" class="select-basico" aria-label="Unidade"></select>
+            <button class="botao-primario" type="submit">Adicionar</button>
+          </div>
+          <p id="calc-previa" class="calc-previa"></p>
+        </form>
+      </div>
+
+      <div class="cartao-grafico calc-itens">
+        <div class="calc-itens-topo">
+          <h2 class="titulo-grafico">Alimentos</h2>
+          <button id="botao-calc-limpar" class="botao-chip botao-limpar-filtros" type="button" hidden>Limpar</button>
+        </div>
+        <div id="calc-lista"></div>
+        <p id="calc-vazio" class="vazio-pequeno">Nenhum alimento ainda. Escolha um acima e a quantidade.</p>
+        <p class="calc-fonte">Valores por 100 g aproximados, a maior parte da Tabela TACO (Unicamp). Rótulo de produto industrializado pode diferir.</p>
       </div>
 
     </section>
@@ -1210,6 +1252,7 @@
   <script src="js/script.js"></script>
   <!-- Módulos: cada um num arquivo, depois do núcleo -->
   <script src="js/combustivel.js"></script>
+  <script src="js/alimentos.js"></script>
   <script src="js/dieta.js"></script>
   <script src="js/investimentos.js"></script>
 
