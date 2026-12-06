@@ -611,15 +611,16 @@ function guardarItensCalc() {
 }
 
 // Compara sem acento e sem maiúscula: "feijao" acha "Feijão"
-const semAcento = (texto) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+// (semAcento é do script.js)
+const normalizarBusca = (texto) => semAcento(texto).toLowerCase().trim();
 
 // Nome exato; senão, o único alimento que contém o que foi digitado
 function acharAlimento(texto) {
-  const busca = semAcento(texto);
+  const busca = normalizarBusca(texto);
   if (!busca) return null;
-  const exato = ALIMENTOS.find((a) => semAcento(a.nome) === busca);
+  const exato = ALIMENTOS.find((a) => normalizarBusca(a.nome) === busca);
   if (exato) return exato;
-  const parecidos = ALIMENTOS.filter((a) => semAcento(a.nome).includes(busca));
+  const parecidos = ALIMENTOS.filter((a) => normalizarBusca(a.nome).includes(busca));
   return parecidos.length === 1 ? parecidos[0] : null;
 }
 
