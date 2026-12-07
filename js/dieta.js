@@ -1,6 +1,7 @@
 /* ============================================================
    Controle Pessoal — módulo Dieta.
-   Comida: calculadora de calorias e macros (tabela em alimentos.js).
+   Comida: calculadora de calorias e macros. Alimentos: a tabela editável
+   dos alimentos dela (macros por 100 g, no servidor).
    Cafeína: bebidas cadastradas em
    Configurações (ml da unidade e mg de cafeína por ml) e o que foi
    tomado no dia. Cada consumo guarda cópia do nome, ml e mg, então
@@ -573,8 +574,10 @@ function removerBebida(bebida) {
 
 // ---------- Comida: calculadora de calorias ----------
 
-// Os alimentos vêm de alimentos.js (por 100 g). A lista da refeição fica no
-// aparelho (localStorage): é uma conta, não um histórico.
+// Os alimentos (macros por 100 g) vêm do servidor e se editam na aba
+// Alimentos. A lista da refeição fica no aparelho (localStorage): é uma
+// conta, não um histórico. Cada item guarda o id do alimento, então
+// renomear ou corrigir um alimento atualiza a conta.
 const CHAVE_CALCULADORA = 'dieta-calculadora';
 
 const calcKcal = document.getElementById('calc-kcal');
@@ -595,7 +598,28 @@ const MACROS = [
   { chave: 'g', id: 'gordura', kcalPorG: 9 },
 ];
 
+let alimentos = [];
+const alimentosRemovendo = new Set();
 let itensCalc = lerItensCalc();
+
+async function carregarAlimentos() {
+  erro.hidden = true;
+  try {
+    const resposta = await requisitar('GET', '/api/alimentos', null, 'Erro ao carregar os alimentos.');
+    alimentos = (await resposta.json()).alimentos.filter((a) => !alimentosRemovendo.has(a.id));
+    aoMudarAlimentos();
+  } catch (e) {
+    mostrarErro(e.message);
+  }
+}
+
+// Depois de qualquer mudança na lista: calculadora e tabela se redesenham
+function aoMudarAlimentos() {
+  preencherOpcoesAlimento();
+  atualizarPreviaCalc();
+  renderizarCalculadora();
+  renderizarTabelaAlimentos();
+}
 
 function lerItensCalc() {
   try {
@@ -618,16 +642,21 @@ const normalizarBusca = (texto) => semAcento(texto).toLowerCase().trim();
 function acharAlimento(texto) {
   const busca = normalizarBusca(texto);
   if (!busca) return null;
-  const exato = ALIMENTOS.find((a) => normalizarBusca(a.nome) === busca);
+  const exato = alimentos.find((a) => normalizarBusca(a.Nome) === busca);
   if (exato) return exato;
-  const parecidos = ALIMENTOS.filter((a) => normalizarBusca(a.nome).includes(busca));
+  const parecidos = alimentos.filter((a) => normalizarBusca(a.Nome).includes(busca));
   return parecidos.length === 1 ? parecidos[0] : null;
+}
+
+// Item da calculadora → alimento; itens antigos só têm o nome
+function alimentoDoItem(item) {
+  return alimentos.find((a) => (item.id ? a.id === item.id : a.Nome === item.nome)) || null;
 }
 
 // Macros e kcal de uma quantidade em gramas
 function macrosDe(alimento, gramas) {
   const f = gramas / 100;
-  return { kcal: alimento.kcal * f, p: alimento.p * f, c: alimento.c * f, g: alimento.g * f };
+  return { kcal: alimento.Kcal * f, p: alimento.Proteina * f, c: alimento.Carbo * f, g: alimento.Gordura * f };
 }
 
 const textoKcal = (kcal) => `${Math.round(kcal).toLocaleString('pt-BR')} kcal`;
@@ -644,9 +673,9 @@ const textoMacros = (m) => `P ${textoGramas(m.p)} · C ${textoGramas(m.c)} · G 
 function preencherOpcoesAlimento() {
   const lista = document.getElementById('opcoes-alimento');
   lista.innerHTML = '';
-  ALIMENTOS.forEach((alimento) => {
+  alimentos.forEach((alimento) => {
     const opcao = document.createElement('option');
-    opcao.value = alimento.nome;
+    opcao.value = alimento.Nome;
     lista.appendChild(opcao);
   });
 }
@@ -655,7 +684,7 @@ function preencherOpcoesAlimento() {
 function preencherUnidades(alimento) {
   const anterior = calcUnidade.value;
   calcUnidade.innerHTML = '';
-  const opcoes = [['g', 'gramas'], ...((alimento && alimento.unidades) || []).map(([rotulo, g]) => [rotulo, `${rotulo} (${g} g)`])];
+  const opcoes = [['g', 'gramas'], ...((alimento && alimento.Unidades) || []).map(([rotulo, g]) => [rotulo, `${rotulo} (${g} g)`])];
   opcoes.forEach(([valor, texto]) => {
     const opcao = document.createElement('option');
     opcao.value = valor;
@@ -671,9 +700,9 @@ function itemDoFormulario() {
   const qtd = lerValor(calcQtd.value);
   if (!alimento || !(qtd > 0)) return null;
   const unidade = calcUnidade.value || 'g';
-  const medida = (alimento.unidades || []).find(([rotulo]) => rotulo === unidade);
+  const medida = (alimento.Unidades || []).find(([rotulo]) => rotulo === unidade);
   const gramas = medida ? qtd * medida[1] : qtd;
-  return { alimento, item: { nome: alimento.nome, qtd, unidade: medida ? unidade : 'g', gramas } };
+  return { alimento, item: { id: alimento.id, nome: alimento.Nome, qtd, unidade: medida ? unidade : 'g', gramas } };
 }
 
 function atualizarPreviaCalc() {
@@ -687,7 +716,7 @@ function atualizarPreviaCalc() {
   } else if (texto && !alimento) {
     calcPrevia.textContent = 'Escolha um alimento da lista';
   } else if (alimento) {
-    calcPrevia.textContent = `100 g: ${textoKcal(alimento.kcal)} · ${textoMacros(alimento)}`;
+    calcPrevia.textContent = `100 g: ${textoKcal(alimento.Kcal)} · ${textoMacros(macrosDe(alimento, 100))}`;
   } else {
     calcPrevia.textContent = '';
   }
@@ -731,8 +760,8 @@ function renderizarCalculadora() {
   calcLista.innerHTML = '';
 
   itensCalc.forEach((item, indice) => {
-    const alimento = ALIMENTOS.find((a) => a.nome === item.nome);
-    if (!alimento) return; // saiu da tabela
+    const alimento = alimentoDoItem(item);
+    if (!alimento) return; // apagado, ou a lista ainda não chegou
     const m = macrosDe(alimento, item.gramas);
     Object.keys(total).forEach((k) => { total[k] += m[k]; });
 
@@ -742,7 +771,7 @@ function renderizarCalculadora() {
     textos.className = 'parcela-textos';
     const nome = document.createElement('span');
     nome.className = 'parcela-descricao';
-    nome.textContent = item.nome;
+    nome.textContent = alimento.Nome;
     const info = document.createElement('span');
     info.className = 'parcela-info';
     info.textContent = `${textoQuantidade(item)} · ${textoMacros(m)}`;
@@ -754,7 +783,7 @@ function renderizarCalculadora() {
     remover.type = 'button';
     remover.className = 'botao-remover';
     remover.textContent = '×';
-    remover.setAttribute('aria-label', `Remover ${item.nome}`);
+    remover.setAttribute('aria-label', `Remover ${alimento.Nome}`);
     remover.addEventListener('click', () => {
       itensCalc.splice(indice, 1);
       guardarItensCalc();
@@ -785,13 +814,168 @@ function renderizarCalculadora() {
   calcDivisao.hidden = kcalMacros === 0;
 }
 
-preencherOpcoesAlimento();
 preencherUnidades(null);
 renderizarCalculadora();
 
+// ---------- Alimentos: tabela editável ----------
+
+const abaDietaAlimentos = document.getElementById('aba-dieta-alimentos');
+const secaoDietaAlimentos = document.getElementById('secao-dieta-alimentos');
+const corpoAlimentos = document.getElementById('corpo-alimentos');
+const buscaAlimentos = document.getElementById('busca-alimentos');
+const alimentosVazio = document.getElementById('alimentos-vazio');
+const formNovoAlimento = document.getElementById('form-novo-alimento');
+
+// Colunas editáveis, na ordem da tabela
+const CAMPOS_ALIMENTO = [
+  { chave: 'Nome', rotulo: 'Nome', texto: true },
+  { chave: 'Kcal', rotulo: 'kcal por 100 g' },
+  { chave: 'Proteina', rotulo: 'Proteína (g por 100 g)' },
+  { chave: 'Carbo', rotulo: 'Carboidrato (g por 100 g)' },
+  { chave: 'Gordura', rotulo: 'Gordura (g por 100 g)' },
+];
+
+// Lê os campos de uma linha; null (com a mensagem) se algo não serve
+function lerAlimento(campos) {
+  const dados = {};
+  for (const { chave, texto } of CAMPOS_ALIMENTO) {
+    dados[chave] = texto ? campos[chave].value.trim() : lerValor(campos[chave].value);
+  }
+  if (!dados.Nome) return { erro: 'O alimento precisa de um nome.' };
+  if (!(dados.Kcal >= 0)) return { erro: 'Kcal inválida. Use um número, como 128.' };
+  for (const chave of ['Proteina', 'Carbo', 'Gordura']) {
+    if (!(dados[chave] >= 0 && dados[chave] <= 100)) {
+      return { erro: 'Macros em gramas por 100 g: um número de 0 a 100, como 2,5.' };
+    }
+  }
+  return { dados };
+}
+
+function criarCampoAlimento({ chave, rotulo, texto }, valor) {
+  const campo = document.createElement('input');
+  campo.type = 'text';
+  campo.autocomplete = 'off';
+  campo.className = `alimentos-campo alimentos-campo-${chave.toLowerCase()}`;
+  campo.value = valor;
+  campo.setAttribute('aria-label', rotulo);
+  if (!texto) campo.inputMode = 'decimal';
+  return campo;
+}
+
+function renderizarTabelaAlimentos() {
+  const busca = normalizarBusca(buscaAlimentos.value);
+  const visiveis = alimentos.filter((a) => !busca || normalizarBusca(a.Nome).includes(busca));
+  corpoAlimentos.innerHTML = '';
+  alimentosVazio.hidden = visiveis.length > 0;
+  alimentosVazio.textContent = alimentos.length ? 'Nenhum alimento com esse nome.' : 'Nenhum alimento cadastrado.';
+
+  visiveis.forEach((alimento) => {
+    const linha = document.createElement('tr');
+    const campos = {};
+    CAMPOS_ALIMENTO.forEach((def) => {
+      const celula = document.createElement('td');
+      const valor = def.texto ? alimento[def.chave] : numeroParaCampo(alimento[def.chave]);
+      campos[def.chave] = criarCampoAlimento(def, valor);
+      celula.appendChild(campos[def.chave]);
+      linha.appendChild(celula);
+    });
+
+    const celulaAcoes = document.createElement('td');
+    const remover = document.createElement('button');
+    remover.type = 'button';
+    remover.className = 'botao-remover';
+    remover.textContent = '×';
+    remover.setAttribute('aria-label', `Remover ${alimento.Nome}`);
+    remover.addEventListener('click', () => removerAlimento(alimento));
+    celulaAcoes.appendChild(remover);
+    linha.appendChild(celulaAcoes);
+
+    // Grava sozinho quando um campo da linha muda (ao sair dele ou apertar Enter)
+    Object.values(campos).forEach((campo) => {
+      campo.addEventListener('change', () => salvarAlimento(alimento, campos, linha));
+      campo.addEventListener('keydown', (evento) => {
+        if (evento.key === 'Enter') campo.blur();
+      });
+    });
+
+    corpoAlimentos.appendChild(linha);
+  });
+}
+
+async function salvarAlimento(alimento, campos, linha) {
+  const { dados, erro: problema } = lerAlimento(campos);
+  linha.classList.toggle('alimentos-linha-erro', Boolean(problema));
+  if (problema) {
+    mostrarErro(problema);
+    return;
+  }
+  erro.hidden = true;
+  try {
+    await requisitar('PUT', `/api/alimentos/${alimento.id}`, dados, 'Erro ao salvar o alimento.');
+    Object.assign(alimento, dados);
+    mostrarNotificacao(`${dados.Nome} salvo`);
+    // Não redesenha a tabela pra não tirar o foco do próximo campo
+    preencherOpcoesAlimento();
+    atualizarPreviaCalc();
+    renderizarCalculadora();
+  } catch (e) {
+    linha.classList.add('alimentos-linha-erro');
+    mostrarErro(e.message);
+  }
+}
+
+function removerAlimento(alimento) {
+  erro.hidden = true;
+  removerComDesfazer(`${alimento.Nome} removido`, {
+    tirar: () => {
+      alimentosRemovendo.add(alimento.id);
+      alimentos = alimentos.filter((a) => a.id !== alimento.id);
+      aoMudarAlimentos();
+    },
+    devolver: () => {
+      alimentosRemovendo.delete(alimento.id);
+      alimentos = [...alimentos, alimento].sort((a, b) => a.Nome.localeCompare(b.Nome, 'pt-BR'));
+      aoMudarAlimentos();
+    },
+    enviar: async () => {
+      try {
+        await requisitar('DELETE', `/api/alimentos/${alimento.id}`, null, 'Erro ao remover o alimento.');
+        alimentosRemovendo.delete(alimento.id);
+      } catch (e) {
+        alimentosRemovendo.delete(alimento.id);
+        mostrarErro(e.message);
+        carregarAlimentos();
+      }
+    },
+  });
+}
+
+formNovoAlimento.addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  const campos = {};
+  CAMPOS_ALIMENTO.forEach(({ chave }) => { campos[chave] = formNovoAlimento.elements[`novo-${chave.toLowerCase()}`]; });
+  const { dados, erro: problema } = lerAlimento(campos);
+  if (problema) {
+    mostrarErro(problema);
+    return;
+  }
+  erro.hidden = true;
+  try {
+    await requisitar('POST', '/api/alimentos', dados, 'Erro ao gravar o alimento.');
+    formNovoAlimento.reset();
+    mostrarNotificacao(`${dados.Nome} adicionado`);
+    await carregarAlimentos();
+  } catch (e) {
+    mostrarErro(e.message);
+  }
+});
+
+buscaAlimentos.addEventListener('input', renderizarTabelaAlimentos);
+
 // ---------- Cadastro no núcleo ----------
 
-registrarAba(abaDietaComida, secaoDietaComida, renderizarCalculadora);
+registrarAba(abaDietaComida, secaoDietaComida, carregarAlimentos);
+registrarAba(abaDietaAlimentos, secaoDietaAlimentos, carregarAlimentos);
 registrarAba(abaDietaCafeina, secaoDietaCafeina, carregarDieta);
 quandoAbrir(abaConfiguracoes, carregarDieta);
 
@@ -800,14 +984,20 @@ registrarModulo({
   nome: 'Dieta',
   icone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7c-2.5-2-6-1.5-7 1.5-1.2 3.6 1 9.5 4 11 1.2.6 2 .2 3-.3 1 .5 1.8.9 3 .3 3-1.5 5.2-7.4 4-11-1-3-4.5-3.5-7-1.5z"/><path d="M12 7c0-2 1-3.5 3-4"/></svg>',
   abaInicial: abaDietaCafeina,
-  // Na Comida, o "+" vai pro campo do alimento; na Cafeína, sem bebida
-  // cadastrada, leva pro cadastro
+  // Na Comida, o "+" vai pro campo do alimento; em Alimentos, pro cadastro
+  // de um novo; na Cafeína, sem bebida cadastrada, leva pro cadastro
   aoAdicionar: () => {
     if (!secaoDietaComida.hidden) {
       calcAlimento.focus();
       calcAlimento.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else if (!secaoDietaAlimentos.hidden) {
+      formNovoAlimento.elements['novo-nome'].focus();
+      formNovoAlimento.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else if (bebidas.length) abrirGavetaCafeina();
     else irParaBebidas();
   },
-  aoAtualizar: carregarDieta,
+  aoAtualizar: () => {
+    carregarDieta();
+    carregarAlimentos();
+  },
 });

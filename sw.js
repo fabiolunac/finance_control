@@ -7,7 +7,7 @@
    A VERSAO só serve para limpar caches antigos na ativação.
    ============================================================ */
 
-const VERSAO = 'controle-gastos-v125';
+const VERSAO = 'controle-gastos-v126';
 
 const ARQUIVOS = [
   './',
@@ -15,7 +15,6 @@ const ARQUIVOS = [
   './css/style.css',
   './js/script.js',
   './js/combustivel.js',
-  './js/alimentos.js',
   './js/dieta.js',
   './js/investimentos.js',
   './manifest.json',
