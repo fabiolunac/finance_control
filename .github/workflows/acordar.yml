@@ -1,0 +1,16 @@
+# Mantém a API do Render acordada: o plano gratuito dorme depois de 15 min
+# sem requisição e leva quase um minuto pra voltar. O agendamento do GitHub
+# atrasa às vezes, por isso a cada 10 min e não a cada 14.
+name: Manter servidor acordado
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --max-time 120 --retry 2 https://finance-control-99hx.onrender.com/api/ping

@@ -62,6 +62,13 @@ def garantir_coluna_energetico(client):
         _coluna_energetico_pronta = True
 
 
+# Sem token e sem banco: só existe pro pinger externo manter o Render acordado
+# (o plano gratuito dorme depois de 15 min sem requisição).
+@app.get("/api/ping")
+def ping():
+    return {"ok": True}
+
+
 @app.get("/api/gastos")
 def listar_gastos(_=Depends(checar_token)):
     client = libsql_client.create_client_sync(url=TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
