@@ -37,7 +37,6 @@ const aleloAntes = document.getElementById('alelo-antes');
 
 const metricaTotalGasto = document.getElementById('metrica-total-gasto');
 const energeticosContagem = document.getElementById('energeticos-contagem');
-const energeticosDetalhe = document.getElementById('energeticos-detalhe');
 const rendaCards = document.getElementById('renda-cards');
 const guardadoValor = document.getElementById('guardado-valor');
 const formGuardado = document.getElementById('form-guardado');
@@ -68,9 +67,7 @@ const formFixo = document.getElementById('form-fixo');
 const fixoLocal = document.getElementById('fixo-local');
 const fixoValor = document.getElementById('fixo-valor');
 const corteQuando = document.getElementById('corte-quando');
-const corteDetalhe = document.getElementById('corte-detalhe');
 const hojeValor = document.getElementById('hoje-valor');
-const hojeDetalhe = document.getElementById('hoje-detalhe');
 const cardUltimaCompra = document.getElementById('card-ultima-compra');
 const ultimaCompraValor = document.getElementById('ultima-compra-valor');
 const ultimaCompraDetalhe = document.getElementById('ultima-compra-detalhe');
@@ -99,9 +96,7 @@ const graficoAcumuladoVazio = document.getElementById('grafico-acumulado-vazio')
 const variacaoBase = document.getElementById('variacao-base');
 const variacaoCategorias = document.getElementById('variacao-categorias');
 const variacaoVazio = document.getElementById('variacao-vazio');
-const salarioPorDia = document.getElementById('salario-por-dia');
 const gastoSemFaturaTexto = document.getElementById('gasto-sem-fatura');
-const comparacaoMes = document.getElementById('comparacao-mes');
 const aleloPorDia = document.getElementById('alelo-por-dia');
 const botaoMesAtualDia = document.getElementById('botao-mes-atual-dia');
 
@@ -1339,32 +1334,6 @@ function animarValor(elemento, valor) {
   elemento._quadro = requestAnimationFrame(passo);
 }
 
-// Mês escolhido contra o anterior, sem fatura (o gasto que se controla).
-// No mês corrente compara até o dia de hoje; num mês fechado, o mês inteiro.
-function renderizarComparacaoMes() {
-  const mes = mesSelecionado();
-  const anterior = somarMeses(mes, -1);
-  const base = gastosComFatura().filter((g) => !ehFatura(g));
-  const temAnterior = base.some((g) => g['Mês'] === anterior);
-  comparacaoMes.hidden = !temAnterior;
-  if (!temAnterior) return;
-
-  const corrente = mes === mesAtual();
-  const dia = corrente ? new Date().getDate() : 31;
-  const agora = calcularTotalGasto(gastosAteODia(base, mes, dia));
-  const antes = calcularTotalGasto(gastosAteODia(base, anterior, dia));
-  const diferenca = agora - antes;
-  const quando = corrente ? ` até o dia ${dia}` : '';
-  const nome = nomeMesCurto(anterior);
-
-  comparacaoMes.classList.toggle('comparacao-acima', diferenca > 0);
-  comparacaoMes.classList.toggle('comparacao-abaixo', diferenca < 0);
-  comparacaoMes.textContent = Math.abs(diferenca) < 1
-    ? `igual a ${nome}${quando}`
-    : `${formatarMoeda(Math.abs(diferenca))} ${diferenca > 0 ? 'a mais' : 'a menos'} que ${nome}${quando}`;
-  comparacaoMes.title = `${nomeMesCurto(mes)}: ${formatarMoeda(agora)} · ${nome}: ${formatarMoeda(antes)} (sem fatura)`;
-}
-
 // Mês escolhido no filtro da aba (cai no mês atual enquanto não há opções)
 function mesSelecionado() {
   return visaoMes.value || mesAtual();
@@ -1376,7 +1345,6 @@ function renderizarVisaoGeral() {
   animarValor(metricaTotalGasto, calcularTotalGasto(gastosMes));
   const semFaturaMes = calcularTotalGasto(gastosMes.filter((g) => !ehFatura(g)));
   gastoSemFaturaTexto.textContent = `${formatarMoeda(semFaturaMes)} sem fatura`;
-  renderizarComparacaoMes();
 
   renderizarGuardado();
   renderizarRenda();
@@ -1609,7 +1577,6 @@ function escreverPorDia(alvo, sobra, mes, antes) {
 function renderizarSalario(mes, gastos, antes) {
   const salario = salarioDoMes(mes);
   const fixos = renda.Fixos || [];
-  escreverPorDia(salarioPorDia, 0, mes, true);
   if (antes) {
     animarValor(salarioSobra, salario);
     pintarBarra(salarioBarra, 0);
@@ -1621,10 +1588,6 @@ function renderizarSalario(mes, gastos, antes) {
   const pendentes = fixos.filter((f) => !gastos.some((g) => g.tipo === 'Gasto' && mesmoLocal(g.Local, f.Local)));
   const aPagar = pendentes.reduce((soma, f) => soma + f.Valor, 0);
   animarValor(salarioSobra, salario - gasto - aPagar);
-  // O "por dia" ignora a fatura sempre: acompanha só o gasto do dia a dia,
-  // independente do botão "Com fatura"
-  const gastoSemFatura = calcularTotalGasto(gastos.filter((g) => !ehFatura(g)));
-  escreverPorDia(salarioPorDia, salario - gastoSemFatura - aPagar, mes, false);
 
   const fracao = salario > 0 ? gasto / salario : (gasto > 0 ? 1 : 0);
   pintarBarra(salarioBarra, fracao);
@@ -2228,20 +2191,12 @@ function maisRecente(gastos) {
   return gastos.reduce((a, b) => (b.Data > a.Data ? b : a));
 }
 
-// Sempre o dia de hoje, qualquer que seja o mês escolhido; segue o "Com fatura".
-// Média do mês atual por dia corrido, pra dar a referência
+// Sempre o dia de hoje, qualquer que seja o mês escolhido; segue o "Com fatura"
 function renderizarGastoHoje() {
   const hoje = formatarIso(new Date());
   const considerados = gastosConsiderados();
   const doDia = considerados.filter((g) => g.Data.slice(0, 10) === hoje);
   hojeValor.textContent = formatarMoeda(calcularTotalGasto(doDia));
-
-  const totalMes = calcularTotalGasto(considerados.filter((g) => g['Mês'] === mesAtual()));
-  const media = `média do mês ${formatarMoeda(totalMes / new Date().getDate())}/dia`;
-  const n = doDia.length;
-  hojeDetalhe.textContent = n
-    ? `${n} ${n === 1 ? 'lançamento' : 'lançamentos'} · ${media}`
-    : `Nenhum gasto hoje · ${media}`;
 }
 
 // Gasto mais recente de todo o histórico, sem contar o pagamento da fatura
@@ -2254,11 +2209,11 @@ function renderizarUltimaCompra() {
   cardUltimaCompra.disabled = !ultimaCompra;
   if (!ultimaCompra) {
     ultimaCompraValor.textContent = '—';
-    ultimaCompraDetalhe.textContent = 'Nenhuma compra registrada';
+    ultimaCompraDetalhe.textContent = '';
     return;
   }
   ultimaCompraValor.textContent = formatarMoeda(ultimaCompra.Valor);
-  ultimaCompraDetalhe.textContent = `${ultimaCompra.Local} · ${textoDiasAtras(ultimaCompra.Data)}`;
+  ultimaCompraDetalhe.textContent = ultimaCompra.Local;
 }
 
 cardUltimaCompra.addEventListener('click', () => {
@@ -2270,17 +2225,6 @@ function renderizarEnergeticos() {
   const compras = todosGastos.filter((g) =>
     g.tipo === 'Gasto' && g['Mês'] === mesSelecionado() && g.Energetico);
   energeticosContagem.textContent = String(compras.length);
-  if (!compras.length) {
-    energeticosDetalhe.textContent = 'Nenhum neste mês';
-    return;
-  }
-  const porMarca = ['Monster', 'Reign']
-    .map((marca) => [marca, compras.filter((g) => g.Energetico === marca).length])
-    .filter(([, quantos]) => quantos > 0)
-    .map(([marca, quantos]) => `${quantos} ${marca}`);
-  const total = compras.reduce((soma, g) => soma + g.Valor, 0);
-  energeticosDetalhe.textContent = [...porMarca, formatarMoeda(total),
-    `último em ${formatarData(maisRecente(compras).Data).slice(0, 5)}`].join(' · ');
 }
 
 // Último lançamento com categoria de corte de cabelo, em todo o histórico
@@ -2289,12 +2233,10 @@ function renderizarUltimoCorte() {
     g.tipo === 'Gasto' && contem(g.Categoria, 'corte') && contem(g.Categoria, 'cabelo'));
   if (!cortes.length) {
     corteQuando.textContent = '—';
-    corteDetalhe.textContent = 'Nenhum corte registrado';
     return;
   }
   const ultimo = maisRecente(cortes);
   corteQuando.textContent = textoDiasAtras(ultimo.Data);
-  corteDetalhe.textContent = `${formatarData(ultimo.Data)} · ${ultimo.Local} · ${formatarMoeda(ultimo.Valor)}`;
 }
 
 // ---------- Gastos por semana ----------

@@ -331,13 +331,11 @@
           <div class="painel-total">
             <span class="metrica-rotulo">Gasto mensal</span>
             <span class="resumo-valor" id="metrica-total-gasto"></span>
-            <span class="painel-por-dia" id="gasto-sem-fatura"></span>
-            <span class="painel-por-dia" id="comparacao-mes" hidden></span>
+            <span class="painel-sem-fatura" id="gasto-sem-fatura"></span>
           </div>
           <div id="renda-cards" class="painel-total painel-fatura" hidden>
             <span class="metrica-rotulo">Salário · sobra</span>
             <span class="resumo-valor" id="salario-sobra"></span>
-            <span class="painel-por-dia" id="salario-por-dia" hidden></span>
             <div class="progresso-trilha painel-trilha"><div id="salario-barra" class="progresso-barra"></div><div id="salario-barra-fixos" class="progresso-barra progresso-fixos"></div></div>
           </div>
         </div>
@@ -347,7 +345,6 @@
         <div class="cartao-grafico metrica-extra">
           <span class="metrica-rotulo">Gasto hoje</span>
           <span class="metrica-extra-valor" id="hoje-valor"></span>
-          <span class="resumo-sub" id="hoje-detalhe"></span>
         </div>
         <button id="card-ultima-compra" class="cartao-grafico metrica-extra metrica-extra-botao" type="button">
           <span class="metrica-rotulo">Última compra</span>
@@ -357,12 +354,10 @@
         <div class="cartao-grafico metrica-extra">
           <span class="metrica-rotulo">Energéticos · mês</span>
           <span class="metrica-extra-valor" id="energeticos-contagem"></span>
-          <span class="resumo-sub" id="energeticos-detalhe"></span>
         </div>
         <div class="cartao-grafico metrica-extra">
           <span class="metrica-rotulo">Último corte de cabelo</span>
           <span class="metrica-extra-valor" id="corte-quando"></span>
-          <span class="resumo-sub" id="corte-detalhe"></span>
         </div>
       </div>
 
@@ -370,11 +365,6 @@
         <div class="cartao-grafico">
           <h2 class="titulo-grafico">Calendário do mês</h2>
           <div id="calendario" class="calendario"></div>
-          <p class="calendario-legenda">
-            menos
-            <span class="calendario-escala" aria-hidden="true"></span>
-            mais · toque num dia
-          </p>
           <div id="calendario-detalhe" class="calendario-detalhe" hidden></div>
         </div>
 
