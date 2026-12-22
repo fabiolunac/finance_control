@@ -96,14 +96,12 @@ const graficoDiario = document.getElementById('grafico-diario');
 const graficoDiarioVazio = document.getElementById('grafico-diario-vazio');
 const graficoAcumulado = document.getElementById('grafico-acumulado');
 const graficoAcumuladoVazio = document.getElementById('grafico-acumulado-vazio');
-const acumuladoResumo = document.getElementById('acumulado-resumo');
 const variacaoBase = document.getElementById('variacao-base');
 const variacaoCategorias = document.getElementById('variacao-categorias');
 const variacaoVazio = document.getElementById('variacao-vazio');
 const salarioPorDia = document.getElementById('salario-por-dia');
 const gastoSemFaturaTexto = document.getElementById('gasto-sem-fatura');
 const comparacaoMes = document.getElementById('comparacao-mes');
-const acumuladoLegenda = document.getElementById('acumulado-legenda');
 const aleloPorDia = document.getElementById('alelo-por-dia');
 const botaoMesAtualDia = document.getElementById('botao-mes-atual-dia');
 
@@ -1027,7 +1025,7 @@ function valorCompacto(valor) {
 // Colunas verticais, uma por entrada (com ou sem valor), e linha tracejada da média.
 // entradas: { rotulo (eixo x), titulo (ao tocar), valor, atual (realça o rótulo),
 //   extra (texto a mais no detalhe), queda (pinta a coluna de verde),
-//   projecao (coluna apagada, valor estimado), semValor (não escreve o valor em cima),
+//   semValor (não escreve o valor em cima),
 //   referencia (valor marcado com um traço na coluna) }
 // teto: { valor, rotulo } desenha uma segunda linha de referência (ex.: salário)
 function renderizarColunas(container, entradas, media, { teto = null } = {}) {
@@ -1067,7 +1065,6 @@ function renderizarColunas(container, entradas, media, { teto = null } = {}) {
     coluna.type = 'button';
     coluna.className = 'colunas-coluna';
     coluna.classList.toggle('colunas-coluna-queda', Boolean(entrada.queda));
-    coluna.classList.toggle('colunas-coluna-projecao', Boolean(entrada.projecao));
     coluna.title = `${entrada.titulo}: ${formatarMoeda(entrada.valor)}${entrada.extra || ''}`;
     coluna.setAttribute('aria-label', coluna.title);
     coluna.addEventListener('click', () => {
@@ -1128,17 +1125,18 @@ function renderizarGrafico() {
     totais[g['Mês']] = (totais[g['Mês']] || 0) + valorLiquido(g);
   });
 
-  const comGasto = Object.keys(totais).sort();
-  graficoVazio.hidden = comGasto.length > 0;
-  if (!comGasto.length) {
+  // Eixo com todos os meses, do primeiro lançamento até o mês atual,
+  // independente dos filtros: mês sem gasto aparece zerado
+  const atual = mesAtual();
+  const todosMeses = gastosConsiderados().map((g) => g['Mês']).filter(Boolean).sort();
+  graficoVazio.hidden = todosMeses.length > 0;
+  if (!todosMeses.length) {
     graficoMensal.innerHTML = '';
     return;
   }
-
-  // Todos os meses entre o primeiro e o último com gasto, mesmo os vazios
-  const atual = mesAtual();
+  const ultimoMes = todosMeses[todosMeses.length - 1] > atual ? todosMeses[todosMeses.length - 1] : atual;
   const meses = [];
-  for (let mes = comGasto[0]; mes <= comGasto[comGasto.length - 1]; mes = somarMeses(mes, 1)) meses.push(mes);
+  for (let mes = todosMeses[0]; mes <= ultimoMes; mes = somarMeses(mes, 1)) meses.push(mes);
 
   // Média dos meses fechados; o corrente, pela metade, puxaria pra baixo
   const fechados = meses.filter((mes) => mes !== atual);
@@ -1187,8 +1185,6 @@ function renderizarGraficoDiario() {
   if (!filtrados.length) {
     graficoDiario.innerHTML = '';
     graficoAcumulado.innerHTML = '';
-    acumuladoResumo.hidden = true;
-    acumuladoLegenda.hidden = true;
     return;
   }
 
@@ -1219,46 +1215,19 @@ function renderizarGraficoDiario() {
     return { ...entrada, valor: acumulado, queda, extra };
   });
 
-  // Mês corrente: os dias que faltam viram colunas apagadas. A projeção parte
-  // do total até hoje SEMPRE com a fatura (independe do botão) e soma o ritmo
-  // diário SEM a fatura: ela é um valor de uma vez só, e projetá-la inflaria
-  // o resto do mês. Com "Sem fatura", a primeira coluna projetada pula o valor
-  // da fatura, de propósito.
-  const limiteHoje = `${mes}-${pad2(diasCorridos)}`;
-  const doMesAteHoje = gastosComFatura().filter((g) =>
-    (g.tipo === 'Gasto' || g.tipo === 'Pagamento') &&
-    multiSelectCombina(graficoCategoria, g.Categoria) &&
-    multiSelectCombina(graficoCategoriaGeral, g['Categoria Geral']) &&
-    multiSelectCombina(graficoLocal, g.Local) &&
-    g['Mês'] === mes && g.Data.slice(0, 10) <= limiteHoje);
-  const ateHoje = calcularTotalGasto(doMesAteHoje);
-  const ritmo = calcularTotalGasto(doMesAteHoje.filter((g) => !ehFatura(g))) / diasCorridos;
-  const projetando = mes === mesAtual() && diasCorridos < diasNoMes && ritmo > 0;
-  if (projetando) {
-    for (let i = diasCorridos; i < diasNoMes; i += 1) {
-      Object.assign(entradasAcumuladas[i], {
-        valor: ateHoje + ritmo * (i + 1 - diasCorridos),
-        projecao: true,
-        semValor: i < diasNoMes - 1,
-        extra: ' (projeção no ritmo atual, sem fatura)',
-      });
-    }
-  }
-  const fechamento = projetando ? ateHoje + ritmo * (diasNoMes - diasCorridos) : ateHoje;
+  const ateHoje = entradasAcumuladas[diasCorridos - 1].valor;
 
   // Teto: o que entra no mês pra cobrir esses gastos. Só faz sentido sem
   // filtro de categoria/local; com o Alelo incluído, o vale entra junto.
   let teto = null;
   if (mes >= INICIO_RENDA && !filtrosGrafico.some((root) => root.selecionados.size > 0)) {
     const valor = salarioDoMes(mes) + (semAlelo ? 0 : valeDoMes(mes));
-    // Muito acima dos gastos, a linha achataria as colunas: aí fica só no texto
     if (valor > 0) teto = { valor, rotulo: semAlelo ? 'salário' : 'salário + vale' };
   }
   // Mês anterior no mesmo dia: uma marca em cada coluna com o acumulado de lá,
   // com os mesmos filtros e o mesmo botão de fatura das colunas
   const anterior = somarMeses(mes, -1);
   const doAnterior = gastosFiltradosGrafico().filter((g) => g['Mês'] === anterior);
-  acumuladoLegenda.hidden = !doAnterior.length;
   if (doAnterior.length) {
     const [anoAnt, mAnt] = anterior.split('-').map(Number);
     const diasAnterior = new Date(anoAnt, mAnt, 0).getDate();
@@ -1282,31 +1251,11 @@ function renderizarGraficoDiario() {
       entrada.referencia = referencia;
       entrada.extra = `${entrada.extra || ''} · ${nomeAnterior}: ${formatarMoeda(referencia)}`;
     });
-    const hojeAnterior = acumuladoAnterior[Math.min(diasCorridos, diasAnterior) - 1];
-    const agora = entradasAcumuladas[diasCorridos - 1].valor;
-    const diferenca = agora - hojeAnterior;
-    acumuladoLegenda.textContent = mes === mesAtual()
-      ? `Marcas: ${nomeAnterior} no mesmo dia. Até hoje, ${formatarMoeda(Math.abs(diferenca))} ${diferenca >= 0 ? 'a mais' : 'a menos'} que lá.`
-      : `Marcas: ${nomeAnterior} no mesmo dia.`;
   }
 
-  const tetoNoGrafico = teto && fechamento >= teto.valor * 0.5 ? teto : null;
+  // Muito acima dos gastos, a linha achataria as colunas: aí não aparece
+  const tetoNoGrafico = teto && ateHoje >= teto.valor * 0.5 ? teto : null;
   const rolagemAcumulado = renderizarColunas(graficoAcumulado, entradasAcumuladas, 0, { teto: tetoNoGrafico });
-
-  acumuladoResumo.hidden = !projetando;
-  if (projetando) {
-    let texto = `No ritmo atual sem fatura (${formatarMoeda(ritmo)}/dia), o mês fecha em ${formatarMoeda(fechamento)} com a fatura`;
-    if (teto) {
-      const folga = teto.valor - fechamento;
-      texto += folga >= 0
-        ? `, ${formatarMoeda(folga)} abaixo do ${teto.rotulo}.`
-        : `, ${formatarMoeda(-folga)} acima do ${teto.rotulo}.`;
-    } else {
-      texto += '.';
-    }
-    acumuladoResumo.textContent = texto;
-    acumuladoResumo.classList.toggle('grafico-nota-alerta', Boolean(teto) && fechamento > teto.valor);
-  }
 
   // Não cabendo o mês inteiro, começa mostrando até o dia de hoje (ou o fim do mês passado)
   const ultimo = mes === mesAtual() ? new Date().getDate() : diasNoMes;

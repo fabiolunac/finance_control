@@ -1463,14 +1463,6 @@ body {
 }
 .colunas-coluna-queda .colunas-valor { color: var(--sucesso); }
 
-/* Acumulado: dias que faltam, estimados no ritmo atual */
-.colunas-coluna-projecao .colunas-barra {
-  background: color-mix(in srgb, var(--acento) 18%, transparent);
-  outline: 1px dashed color-mix(in srgb, var(--acento) 55%, transparent);
-  outline-offset: -1px;
-}
-.colunas-coluna-projecao .colunas-valor { color: var(--tinta-muda); }
-
 /* Traço do mês anterior no mesmo dia, por cima da coluna */
 .colunas-referencia {
   position: absolute;
